@@ -6,6 +6,8 @@ import 'package:vector_math/vector_math.dart';
 import '../../utils/enums/vr_core_enums.dart';
 import '../model/vr_auth_models.dart';
 import '../model/vr_bounds_3d.dart';
+import '../model/vr_emxi_models.dart';
+import '../model/vr_music_models.dart';
 import '../model/vr_pose_3d.dart';
 import '../model/vr_shared_models.dart';
 
@@ -150,4 +152,82 @@ abstract interface class VrAuthService {
   Future<VrAuthResult> signOut();
 
   Future<VrAuthSessionSnapshot> refreshSession();
+}
+
+/// Use-case contract for persistent background/spatial music playback across
+/// VRlizate worlds (e.g., Gigmeout Cloud Catalog + freemium listening timer).
+///
+/// Hosts bind a concrete implementation once at startup via SINT
+/// (`VrDependencyBinder.putContract<VrMusicDeckService, ...>`). For Open Neom
+/// apps, `NeomVrGigmeoutDeckService` (in `neom_vr`) fetches the live Gigmeout
+/// catalog Cloud Function, enforces Gigmeout's daily freemium timer (`300s`
+/// guest / `3000s` registered free / unlimited Gig Music), and delegates
+/// playback to `neom_audio_player` (`AudioPlayerInvokerService`) so audio
+/// survives across every VR room, mall, and `.vrlw`/`.vrlz` experience.
+abstract interface class VrMusicDeckService {
+  VrMusicDeckSnapshot get currentSnapshot;
+  Stream<VrMusicDeckSnapshot> get snapshotStream;
+
+  /// Emits whenever playback pauses because the guest (`300s`) or registered
+  /// freemium (`3000s`) daily listening window has been exhausted.
+  Stream<VrMusicTrialStatus> get trialExhaustedStream;
+
+  /// Loads (or refreshes) the playable music catalog.
+  Future<List<VrMusicTrack>> loadCatalog({
+    bool forceRefresh = false,
+    String? query,
+    String? genre,
+  });
+
+  /// Loads the catalog if needed and starts continuous playback when allowed
+  /// by the current freemium/subscription window.
+  Future<bool> ensureContinuousPlayback();
+
+  Future<bool> playTrackAt(int index, {List<VrMusicTrack>? queue});
+  Future<bool> playTrackById(String trackId);
+  Future<bool> togglePlayPause();
+  Future<bool> play();
+  Future<void> pause();
+  Future<void> stop();
+  Future<bool> next();
+  Future<bool> previous();
+  Future<void> seek(Duration position);
+  void toggleShuffle();
+  void toggleRepeatAll();
+  void setMiniPlayerVisible(bool visible);
+  Future<void> refreshEntitlement();
+  void dispose();
+}
+
+/// Use-case contract for EMXI's VR library, literary social feed, and NUPALE
+/// freemium reading timer (`600s/day` + `40%`/max 40 pages sample).
+///
+/// Hosts bind a concrete implementation once at startup via SINT
+/// (`VrDependencyBinder.putContract<VrEmxiPortalService, ...>`). For Open Neom
+/// apps, `NeomVrEmxiPortalService` (in `neom_vr`) consumes `getEmxiVrPortal`
+/// from EMXI (`emxi-9c5b5`) and enforces EMXI's official NUPALE rules.
+abstract interface class VrEmxiPortalService {
+  VrEmxiPortalSnapshot get currentSnapshot;
+  Stream<VrEmxiPortalSnapshot> get snapshotStream;
+
+  Future<VrEmxiPortalSnapshot> loadPortal({
+    bool forceRefresh = false,
+    String? query,
+    String? genre,
+  });
+
+  /// Returns the maximum readable page count for [book] given [totalPages]
+  /// under the active NUPALE entitlement (full book when unlimited or public
+  /// domain; `min(40, ceil(total * 0.40))` under freemium).
+  int allowedMaxPagesForBook(VrEmxiBook book, {required int totalPages});
+
+  /// Records active VR reading seconds against EMXI's daily NUPALE quota and
+  /// returns the updated [VrEmxiReadingTrialStatus].
+  Future<VrEmxiReadingTrialStatus> recordReadingSeconds(
+    int seconds, {
+    required VrEmxiBook book,
+  });
+
+  Future<void> refreshEntitlement();
+  void dispose();
 }
