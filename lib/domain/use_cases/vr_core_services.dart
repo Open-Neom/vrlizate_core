@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:vector_math/vector_math.dart';
 
 import '../../utils/enums/vr_core_enums.dart';
+import '../model/vr_auth_models.dart';
 import '../model/vr_bounds_3d.dart';
 import '../model/vr_pose_3d.dart';
 import '../model/vr_shared_models.dart';
@@ -117,4 +118,36 @@ abstract interface class VrRetroRuntimeUseCase {
   void setButtonMask(int mask12Bit);
   void reset();
   Future<void> stop();
+}
+
+/// Use-case contract for backend-agnostic 3D/VR authentication (`vrlizate_auth`).
+///
+/// Hosts bind a concrete implementation once at startup via SINT
+/// (`VrDependencyBinder.putContract<VrAuthService, ...>`). For Open Neom apps,
+/// `NeomVrAuthService` (in `neom_vr`) delegates to the injected `neom_auth`
+/// services (`LoginService`, `SignUpService`, `ForgotPasswordService`,
+/// `GoogleAuthService`) and `UserService` without duplicating auth logic.
+abstract interface class VrAuthService {
+  VrAuthSessionSnapshot get currentSession;
+  Stream<VrAuthSessionSnapshot> get sessionStream;
+  bool get isBackendReady;
+  bool get isAuthenticated;
+  Set<VrAuthProvider> get supportedProviders;
+
+  Future<VrAuthResult> signInWithEmail({
+    required String email,
+    required String password,
+  });
+
+  Future<VrAuthResult> signUpWithEmail(VrAuthSignUpRequest request);
+
+  Future<VrAuthResult> sendPasswordResetEmail(String email);
+
+  Future<VrAuthResult> signInWithProvider(VrAuthProvider provider);
+
+  Future<VrAuthResult> continueAsGuest();
+
+  Future<VrAuthResult> signOut();
+
+  Future<VrAuthSessionSnapshot> refreshSession();
 }
