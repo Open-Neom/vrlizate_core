@@ -61,5 +61,73 @@ void main() {
       expect(fail.success, isFalse);
       expect(fail.errorCode, 'wrong-password');
     });
+
+    test('VrAuthValidator enforces exact neom_auth field rules', () {
+      // First name cannot contain digits or be < 2 chars.
+      expect(
+        VrAuthValidator.validateFirstName('E').code,
+        VrAuthValidationCode.firstNameTooShort,
+      );
+      expect(
+        VrAuthValidator.validateFirstName('Neo2').code,
+        VrAuthValidationCode.invalidFirstName,
+      );
+      // Last name is required by neom_auth.
+      expect(
+        VrAuthValidator.validateLastName('').code,
+        VrAuthValidationCode.emptyLastName,
+      );
+      // Username must be 4..20 chars and not numeric-only.
+      expect(
+        VrAuthValidator.validateUsername('abc').code,
+        VrAuthValidationCode.usernameTooShort,
+      );
+      expect(
+        VrAuthValidator.validateUsername('12345').code,
+        VrAuthValidationCode.invalidUsername,
+      );
+      // Password must be 6..16 chars and match confirmation.
+      expect(
+        VrAuthValidator.validatePassword('12345', confirmPassword: '12345').code,
+        VrAuthValidationCode.passwordTooShort,
+      );
+      expect(
+        VrAuthValidator.validatePassword(
+          '12345678901234567',
+          confirmPassword: '12345678901234567',
+        ).code,
+        VrAuthValidationCode.passwordTooLong,
+      );
+      expect(
+        VrAuthValidator.validatePassword('VrPass12', confirmPassword: 'Other123').code,
+        VrAuthValidationCode.passwordsDoNotMatch,
+      );
+      // Explicit terms consent is required.
+      final missingTerms = VrAuthValidator.validateSignUp(
+        const VrAuthSignUpRequest(
+          firstName: 'Emmanuel',
+          lastName: 'Montoya',
+          username: 'serzen',
+          email: 'serzen@vrlizate.dev',
+          password: 'VrPass123!',
+          confirmPassword: 'VrPass123!',
+          acceptedTerms: false,
+        ),
+      );
+      expect(missingTerms.code, VrAuthValidationCode.termsNotAccepted);
+
+      final valid = VrAuthValidator.validateSignUp(
+        const VrAuthSignUpRequest(
+          firstName: 'Emmanuel',
+          lastName: 'Montoya',
+          username: 'serzen',
+          email: 'serzen@vrlizate.dev',
+          password: 'VrPass123!',
+          confirmPassword: 'VrPass123!',
+          acceptedTerms: true,
+        ),
+      );
+      expect(valid.isValid, isTrue);
+    });
   });
 }

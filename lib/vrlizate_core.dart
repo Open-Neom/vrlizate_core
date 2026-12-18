@@ -7,6 +7,7 @@
 library;
 
 export 'domain/model/vr_auth_models.dart';
+export 'domain/model/vr_auth_validation.dart';
 export 'domain/model/vr_bounds_3d.dart';
 export 'domain/model/vr_pose_3d.dart';
 export 'domain/model/vr_shared_models.dart';
